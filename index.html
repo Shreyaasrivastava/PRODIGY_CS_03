@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Contact Management System | PRODIGY Task 03</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f0f1a; color: #fff; min-height: 100vh; padding: 2rem; }
+    h1 { font-size: 1.5rem; font-weight: 600; color: #a78bfa; margin-bottom: 0.3rem; }
+    .sub { font-size: 0.85rem; color: #888; margin-bottom: 1.5rem; }
+    .toolbar { display: flex; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .toolbar input { flex: 1; min-width: 200px; padding: 10px 14px; border-radius: 8px; border: 1px solid #2a2a4a; background: #1a1a2e; color: #fff; font-size: 0.95rem; outline: none; }
+    .toolbar input:focus { border-color: #a78bfa; }
+    button { padding: 10px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; cursor: pointer; border: 1px solid #2a2a4a; background: transparent; color: #fff; transition: background 0.15s; }
+    button:hover { background: #2a2a4a; }
+    .btn-primary { background: #a78bfa; border-color: #a78bfa; color: #fff; }
+    .btn-primary:hover { background: #8b5cf6; }
+    .btn-danger { border-color: #f87171; color: #f87171; }
+    .btn-danger:hover { background: rgba(248,113,113,0.1); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .card { background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 12px; padding: 1rem; }
+    .card-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; flex-shrink: 0; }
+    .av-0 { background: #1e2a4a; color: #60a5fa; }
+    .av-1 { background: #1a2e1a; color: #4ade80; }
+    .av-2 { background: #2a2010; color: #fbbf24; }
+    .av-3 { background: #2a1a1a; color: #f87171; }
+    .c-name { font-size: 0.95rem; font-weight: 500; }
+    .c-note { font-size: 0.75rem; color: #888; }
+    .c-detail { font-size: 0.8rem; color: #aaa; margin-top: 4px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-actions { display: flex; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #2a2a4a; }
+    .card-actions button { flex: 1; padding: 6px; font-size: 0.8rem; }
+    .empty { text-align: center; padding: 3rem; color: #555; font-size: 0.9rem; grid-column: 1/-1; }
+    .count { font-size: 0.85rem; color: #888; margin-bottom: 1rem; }
+    .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; }
+    .overlay.active { display: flex; }
+    .modal { background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 16px; padding: 1.5rem; width: 100%; max-width: 380px; }
+    .modal h2 { font-size: 1.1rem; font-weight: 600; color: #a78bfa; margin-bottom: 1rem; }
+    .field { margin-bottom: 0.9rem; }
+    .field label { display: block; font-size: 0.8rem; color: #aaa; margin-bottom: 4px; }
+    .field input { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #2a2a4a; background: #0f0f1a; color: #fff; font-size: 0.95rem; outline: none; }
+    .field input:focus { border-color: #a78bfa; }
+    .form-err { font-size: 0.8rem; color: #f87171; min-height: 16px; margin-bottom: 8px; }
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-actions button { flex: 1; }
+  </style>
+</head>
+<body>
+  <h1>📇 Contact Management System</h1>
+  <p class="sub">Add, edit, search and delete your contacts — stored locally in your browser</p>
+
+  <div class="toolbar">
+    <input type="text" id="searchInput" placeholder="Search by name, phone or email…" oninput="render()">
+    <button class="btn-primary" onclick="openAdd()">+ Add Contact</button>
+  </div>
+
+  <p class="count" id="countLabel">0 contacts</p>
+  <div class="grid" id="grid"></div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2 id="modalTitle">Add Contact</h2>
+      <div class="field"><label>Full Name *</label><input type="text" id="f_name" placeholder="e.g. Shreya Srivastava"></div>
+      <div class="field"><label>Phone Number *</label><input type="tel" id="f_phone" placeholder="e.g. 9876543210"></div>
+      <div class="field"><label>Email Address</label><input type="email" id="f_email" placeholder="e.g. shreya@email.com"></div>
+      <div class="field"><label>Note (optional)</label><input type="text" id="f_note" placeholder="e.g. College friend"></div>
+      <div class="form-err" id="formErr"></div>
+      <div class="modal-actions">
+        <button onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="saveContact()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let contacts = JSON.parse(localStorage.getItem('prodigy_contacts') || '[]');
+    let editId = null;
+
+    function colorClass(name) {
+      let h = 0; for (let c of name) h += c.charCodeAt(0);
+      return 'av-' + (h % 4);
+    }
+    function initials(name) {
+      const p = name.trim().split(' ');
+      return (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase();
+    }
+    function save() { localStorage.setItem('prodigy_contacts', JSON.stringify(contacts)); }
+
+    function render() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = contacts.filter(c =>
+        c.name.toLowerCase().includes(q) ||
+        c.phone.includes(q) ||
+        (c.email || '').toLowerCase().includes(q)
+      );
+      document.getElementById('countLabel').textContent = contacts.length + ' contact' + (contacts.length !== 1 ? 's' : '');
+      const grid = document.getElementById('grid');
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="empty">' + (q ? 'No contacts match your search.' : 'No contacts yet. Click "Add Contact" to get started!') + '</div>';
+        return;
+      }
+      grid.innerHTML = filtered.map(c => `
+        <div class="card">
+          <div class="card-top">
+            <div class="avatar ${colorClass(c.name)}">${initials(c.name)}</div>
+            <div><div class="c-name">${c.name}</div><div class="c-note">${c.note || ''}</div></div>
+          </div>
+          <div class="c-detail">📞 ${c.phone}</div>
+          ${c.email ? `<div class="c-detail">✉️ ${c.email}</div>` : ''}
+          <div class="card-actions">
+            <button onclick="openEdit('${c.id}')">✏️ Edit</button>
+            <button class="btn-danger" onclick="deleteContact('${c.id}')">🗑️ Delete</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function openAdd() {
+      editId = null;
+      document.getElementById('modalTitle').textContent = 'Add Contact';
+      ['f_name','f_phone','f_email','f_note'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('formErr').textContent = '';
+      document.getElementById('overlay').classList.add('active');
+    }
+
+    function openEdit(id) {
+      const c = contacts.find(x => x.id === id);
+      if (!c) return;
+      editId = id;
+      document.getElementById('modalTitle').textContent = 'Edit Contact';
+      document.getElementById('f_name').value = c.name;
+      document.getElementById('f_phone').value = c.phone;
+      document.getElementById('f_email').value = c.email || '';
+      document.getElementById('f_note').value = c.note || '';
+      document.getElementById('formErr').textContent = '';
+      document.getElementById('overlay').classList.add('active');
+    }
+
+    function closeModal() { document.getElementById('overlay').classList.remove('active'); }
+
+    function saveContact() {
+      const name = document.getElementById('f_name').value.trim();
+      const phone = document.getElementById('f_phone').value.trim();
+      const email = document.getElementById('f_email').value.trim();
+      const note = document.getElementById('f_note').value.trim();
+      const err = document.getElementById('formErr');
+      if (!name) { err.textContent = 'Name is required.'; return; }
+      if (!phone) { err.textContent = 'Phone number is required.'; return; }
+      err.textContent = '';
+      if (editId) {
+        const i = contacts.findIndex(c => c.id === editId);
+        contacts[i] = { ...contacts[i], name, phone, email, note };
+      } else {
+        contacts.push({ id: Date.now().toString(), name, phone, email, note });
+      }
+      save(); closeModal(); render();
+    }
+
+    function deleteContact(id) {
+      if (!confirm('Delete this contact?')) return;
+      contacts = contacts.filter(c => c.id !== id);
+      save(); render();
+    }
+
+    document.getElementById('overlay').addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+
+    render();
+  </script>
+</body>
+</html>
